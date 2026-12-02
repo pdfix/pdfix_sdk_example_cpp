@@ -3,6 +3,7 @@
 #include "AddComment.h"
 #include "AddTags.h"
 #include "AddWatermark.h"
+#include "BatchCommandLog.h"
 #include "BookmarksToJson.h"
 #include "ConvertRGBToCMYK.h"
 #include "ConvertToHtml.h"

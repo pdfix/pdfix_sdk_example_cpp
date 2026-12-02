@@ -77,6 +77,7 @@ set(HEADERS
   include/pdfixsdksamples/samples.h
   include/pdfixsdksamples/CreateRedactionMark.h
   include/pdfixsdksamples/ProcessControl.h
+  include/pdfixsdksamples/BatchCommandLog.h
   include/pdfixsdksamples/EditPageObjectMCID.h
   include/pdfixsdksamples/TemplateQueryTestPageObject.h
   )
@@ -166,6 +167,7 @@ set(SOURCES
   src/Utils.cpp
   src/CreateRedactionMark.cpp
   src/ProcessControl.cpp
+  src/BatchCommandLog.cpp
   src/EditPageObjectMCID.cpp
   src/TemplateQueryTestPageObject.cpp
   )
