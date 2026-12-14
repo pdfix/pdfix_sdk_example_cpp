@@ -115,6 +115,7 @@ void PrintPage(const std::wstring& open_path  // source PDF document
   }
   DeleteDC(hdc);
 
+  page_view->Release();
   page->Release();
   doc->Close();
 #endif

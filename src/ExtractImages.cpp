@@ -6,6 +6,7 @@
 #include "pdfixsdksamples/ExtractImages.h"
 
 #include <iostream>
+#include <memory>
 #include <string>
 #include "Pdfix.h"
 #include "pdfixsdksamples/PdfixEngine.h"
@@ -81,7 +82,9 @@ void ExtractImages(const std::wstring& open_path,  // source PDF document
     std::cout << std::endl;
     std::cout << "Processing pages..." << i + 1 << "/" << num_pages;
 
-    PdfPage* page = doc->AcquirePage(i);
+    // the page, its view and its page map are released on every path of the loop
+    std::unique_ptr<PdfPage, void (*)(PdfPage*)> page(doc->AcquirePage(i),
+                                                      [](PdfPage* p) { p->Release(); });
     if (!page)
       throw PdfixException();
 
@@ -89,11 +92,13 @@ void ExtractImages(const std::wstring& open_path,  // source PDF document
     page->GetCropBox(&crop_box);
     float page_width = (crop_box.right - crop_box.left);
     float zoom = render_width / page_width;
-    PdfPageView* page_view = page->AcquirePageView(zoom, kRotate0);
+    std::unique_ptr<PdfPageView, void (*)(PdfPageView*)> page_view(
+        page->AcquirePageView(zoom, kRotate0), [](PdfPageView* v) { v->Release(); });
     if (!page_view)
       throw PdfixException();
 
-    PdePageMap* page_map = page->AcquirePageMap();
+    std::unique_ptr<PdePageMap, void (*)(PdePageMap*)> page_map(
+        page->AcquirePageMap(), [](PdePageMap* m) { m->Release(); });
     if (!page_map)
       throw PdfixException();
     if (!page_map->CreateElements())
@@ -102,9 +107,7 @@ void ExtractImages(const std::wstring& open_path,  // source PDF document
     auto element = page_map->GetElement();
     if (!element)
       throw PdfixException();
-    SaveImage(element, save_path.c_str(), img_params, page, page_view, image_index);
-
-    page->Release();
+    SaveImage(element, save_path.c_str(), img_params, page.get(), page_view.get(), image_index);
   }
   std::cout << std::endl << image_index - 1 << " images found" << std::endl;
 
