@@ -6,6 +6,7 @@
 #include "pdfixsdksamples/RenderPages.h"
 
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -39,10 +40,14 @@ void RenderPages(const std::wstring& open_path,  // source PDF document
   auto render_page = [&](auto from, auto to) {
     for (size_t i = from; i <= to; i++) {
       // render first page to jpg image
-      PdfPage* page = doc->AcquirePage(i);
+      // the page, its view and the image are released on every path, also when an exception is
+      // thrown
+      std::unique_ptr<PdfPage, void (*)(PdfPage*)> page(doc->AcquirePage(i),
+                                                        [](PdfPage* p) { p->Release(); });
       if (!page)
         throw PdfixException();
-      PdfPageView* page_view = page->AcquirePageView(zoom, rotate);
+      std::unique_ptr<PdfPageView, void (*)(PdfPageView*)> page_view(
+          page->AcquirePageView(zoom, rotate), [](PdfPageView* v) { v->Release(); });
       if (!page_view)
         throw PdfixException();
 
@@ -57,12 +62,13 @@ void RenderPages(const std::wstring& open_path,  // source PDF document
         page_view->RectToPage(&clip_rect, &clip_box);
       }
 
-      PsImage* image = pdfix->CreateImage(width, height, kImageDIBFormatArgb);
+      std::unique_ptr<PsImage, void (*)(PsImage*)> image(
+          pdfix->CreateImage(width, height, kImageDIBFormatArgb), [](PsImage* im) { im->Destroy(); });
       if (!image)
         throw PdfixException();
 
       PdfPageRenderParams params;
-      params.image = image;
+      params.image = image.get();
       params.clip_box = clip_box;
       page_view->GetDeviceMatrix(&params.matrix);
       params.render_flags = kRenderAnnot;  // | kRenderGrayscale;
@@ -71,14 +77,13 @@ void RenderPages(const std::wstring& open_path,  // source PDF document
 
       std::wstringstream ss;
       ss << img_path << L"page" << (i + 1) << L".png";
-      auto stream = pdfix->CreateFileStream(ss.str().c_str(), kPsTruncate);
+      std::unique_ptr<PsStream, void (*)(PsStream*)> stream(
+          pdfix->CreateFileStream(ss.str().c_str(), kPsTruncate),
+          [](PsStream* s) { s->Destroy(); });
       if (!stream)
         throw PdfixException();
-      if (!image->SaveToStream(stream, &img_params))
+      if (!image->SaveToStream(stream.get(), &img_params))
         throw PdfixException();
-      stream->Destroy();
-
-      page->Release();
     }
   };
 

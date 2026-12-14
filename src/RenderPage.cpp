@@ -6,6 +6,7 @@
 #include "pdfixsdksamples/RenderPage.h"
 
 #include <iostream>
+#include <memory>
 #include <string>
 #include "Pdfix.h"
 #include "pdfixsdksamples/PdfixEngine.h"
@@ -30,10 +31,13 @@ void Run(const std::wstring& open_path,  // source PDF document
     throw PdfixException();
 
   // render first page to jpg image
-  PdfPage* page = doc->AcquirePage(page_num);
+  // the page, its view and the image are released on every path, also when an exception is thrown
+  std::unique_ptr<PdfPage, void (*)(PdfPage*)> page(doc->AcquirePage(page_num),
+                                                    [](PdfPage* p) { p->Release(); });
   if (!page)
     throw PdfixException();
-  PdfPageView* page_view = page->AcquirePageView(zoom, rotate);
+  std::unique_ptr<PdfPageView, void (*)(PdfPageView*)> page_view(
+      page->AcquirePageView(zoom, rotate), [](PdfPageView* v) { v->Release(); });
   if (!page_view)
     throw PdfixException();
 
@@ -48,26 +52,31 @@ void Run(const std::wstring& open_path,  // source PDF document
     page_view->RectToPage(&clip_rect, &clip_box);
   }
 
-  PsImage* image = pdfix->CreateImage(width, height, kImageDIBFormatArgb);
+  std::unique_ptr<PsImage, void (*)(PsImage*)> image(
+      pdfix->CreateImage(width, height, kImageDIBFormatArgb), [](PsImage* i) { i->Destroy(); });
   if (!image)
     throw PdfixException();
 
   PdfPageRenderParams params;
-  params.image = image;
+  params.image = image.get();
   params.clip_box = clip_box;
   page_view->GetDeviceMatrix(&params.matrix);
   params.render_flags = kRenderAnnot | kRenderLCDText;  // | kRenderGrayscale;
   if (!page->DrawContent(&params))
     throw PdfixException();
 
-  auto stream = pdfix->CreateFileStream(img_path.c_str(), kPsTruncate);
+  std::unique_ptr<PsStream, void (*)(PsStream*)> stream(
+      pdfix->CreateFileStream(img_path.c_str(), kPsTruncate), [](PsStream* s) { s->Destroy(); });
   if (!stream)
     throw PdfixException();
-  if (!image->SaveToStream(stream, &img_params))
+  if (!image->SaveToStream(stream.get(), &img_params))
     throw PdfixException();
-  stream->Destroy();
+  stream.reset();
 
-  page->Release();
+  // release the page before the document is closed
+  image.reset();
+  page_view.reset();
+  page.reset();
   doc->Close();
 }
 }  // namespace RenderPage
